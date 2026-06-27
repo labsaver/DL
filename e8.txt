@@ -1,0 +1,130 @@
+import numpy as np
+from tensorflow.keras.datasets import reuters
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, SimpleRNN, Dense
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+
+# Step 1: Load Reuters dataset (reduced vocabulary)
+vocab_size = 5000
+(x_train, _), _ = reuters.load_data(num_words=vocab_size)
+
+# Step 2: Prepare sequences (reduced dataset + limited length)
+input_sequences = []
+max_seq_len = 20   # limit sequence length
+
+for seq in x_train[:1000]:   # use only 500 samples for faster execution
+    seq = seq[:max_seq_len]
+    for i in range(1, len(seq)):
+        input_sequences.append(seq[:i+1])
+# Step 3: Padding sequences
+max_len = max(len(seq) for seq in input_sequences)
+input_sequences = pad_sequences(input_sequences, maxlen=max_len, padding='pre')
+# Step 4: Split into input (X) and output (y)
+X = input_sequences[:, :-1]
+y = input_sequences[:, -1]
+
+# Step 5: Build RNN model
+model = Sequential()
+model.add(Embedding(vocab_size, 32, input_length=max_len-1))
+model.add(SimpleRNN(50))
+model.add(Dense(vocab_size, activation='softmax'))
+
+# Step 6: Compile model
+model.compile(loss='sparse_categorical_crossentropy', optimizer='adam', metrics=['accuracy'])
+
+# Step 7: Train model
+model.fit(X, y, epochs=10, batch_size=128)
+
+# Step 8: Prediction function
+def predict_next_word(seed_seq):
+    seed_seq = pad_sequences([seed_seq], maxlen=max_len-1, padding='pre')
+    predicted = np.argmax(model.predict(seed_seq), axis=-1)
+    return predicted[0]
+
+# Step 9: Decode predicted word
+word_index = reuters.get_word_index()
+reverse_word_index = {v: k for k, v in word_index.items()}
+
+def decode_word(index):
+    return reverse_word_index.get(index - 3, "?")
+
+# Step 10: Test prediction
+seed = x_train[35][:90]   # take first 5 words from sample
+predicted_index = predict_next_word(seed)
+
+print("Seed sequence:", seed)
+print("Predicted word index:", predicted_index)
+print("Predicted word:", decode_word(predicted_index))
+
+# ----------------------------------------------------------------------
+
+import numpy as np
+from tensorflow.keras.datasets import reuters
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, SimpleRNN, Dense
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+
+# Step 1: Load Reuters dataset (limit vocabulary size)
+vocab_size = 5000
+(x_train, _), _ = reuters.load_data(num_words=vocab_size)
+
+# Step 2: Prepare n-gram sequences
+input_sequences = []
+max_seq_len = 20   # limit sequence length
+
+for seq in x_train[:1000]:   # use subset for faster training
+    seq = seq[:max_seq_len]
+    for i in range(1, len(seq)):
+        input_sequences.append(seq[:i+1])
+
+# Step 3: Pad sequences
+max_len = max(len(seq) for seq in input_sequences)
+input_sequences = pad_sequences(input_sequences, maxlen=max_len, padding='pre')
+
+# Step 4: Split into predictors (X) and labels (y)
+X = input_sequences[:, :-1]
+y = input_sequences[:, -1]
+
+# Step 5: Build RNN model
+model = Sequential()
+model.add(Embedding(vocab_size, 32, input_length=max_len-1))
+model.add(SimpleRNN(50))
+model.add(Dense(vocab_size, activation='softmax'))
+
+# Step 6: Compile model
+model.compile(loss='sparse_categorical_crossentropy', optimizer='adam', metrics=['accuracy'])
+
+# Step 7: Train model
+model.fit(X, y, epochs=10, batch_size=128)
+
+# Step 8: Word index mappings
+word_index = reuters.get_word_index()
+reverse_word_index = {v: k for k, v in word_index.items()}
+
+# Step 9: Utility functions
+def text_to_sequence(text):
+    words = text.lower().split()
+    sequence = []
+    for word in words:
+        idx = word_index.get(word, 2)   # 2 = unknown word
+        sequence.append(idx + 3)        # adjust for Reuters offset
+    return sequence
+
+def decode_word(index):
+    if index < 3:
+        return "<reserved>"
+    return reverse_word_index.get(index - 3, "<UNK>")
+
+def predict_next_word_text(text, model, max_len):
+    seq = text_to_sequence(text)
+    padded = pad_sequences([seq], maxlen=max_len-1, padding='pre')
+    pred = model.predict(padded, verbose=0)
+    predicted_index = np.argmax(pred, axis=-1)[0]
+    return decode_word(predicted_index)
+
+# Step 10: Test with custom input
+input_text = "the trade business"
+predicted_word = predict_next_word_text(input_text, model, max_len)
+
+print("Input:", input_text)
+print("Predicted next word:", predicted_word)

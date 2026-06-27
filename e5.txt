@@ -1,0 +1,26 @@
+import numpy as np
+from numpy import expand_dims
+import tensorflow as tf
+from tensorflow.keras.models import Model
+from tensorflow.keras.applications import VGG16
+from tensorflow.keras.preprocessing.image import load_img,img_to_array
+from tensorflow.keras.applications.vgg16 import preprocess_input
+import matplotlib.pyplot as plt
+model=VGG16()
+ixs=[2,5,9,13,17]
+outputs=[model.layers[i].output for i in ixs]
+model=Model(inputs=model.inputs,outputs=outputs)
+# print(model.summary())
+image=load_img("/home/cat.jpg",target_size=(224,224))
+img=img_to_array(image)
+print(img.shape)
+img=expand_dims(img,axis=0)
+img=preprocess_input(img)
+square=8
+for fmap in model.predict(img):
+  ix=1
+  # for _ in range(square):
+  for _ in range(square):
+    plt.imshow(fmap[0,:,:,ix-1])
+    ix+=1
+  plt.show()

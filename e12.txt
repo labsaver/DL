@@ -1,0 +1,54 @@
+
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras import models,layers
+from tensorflow.keras.datasets import mnist
+import matplotlib.pyplot as plt
+
+(x_train,_),(x_test,_)=mnist.load_data()
+x_train=x_train.reshape(-1,28,28,1).astype('float32')/255.0
+x_test=x_test.reshape(-1,28,28,1).astype('float32')/255.0
+
+noise_factor=0.5
+x_train_noisy=x_train+noise_factor*np.random.normal(size=x_train.shape)
+x_test_noisy=x_test+noise_factor*np.random.normal(size=x_test.shape)
+x_train_noisy=np.clip(x_train_noisy,0,1)
+x_test_noisy=np.clip(x_test_noisy,0,1)
+
+#encoder
+input_img=layers.Input(shape=(28,28,1))
+x=layers.Conv2D(32,(3,3),activation="relu",padding="same")(input_img)
+x=layers.MaxPooling2D((2,2),padding="same")(x)
+x=layers.Conv2D(32,(3,3),activation="relu",padding="same")(x)
+encoded=layers.MaxPooling2D((2,2),padding="same")(x)
+
+#decoder
+x=layers.Conv2D(32,(3,3),activation="relu",padding="same")(encoded)
+x=layers.UpSampling2D((2,2))(x)
+x=layers.Conv2D(32,(3,3),activation="relu",padding="same")(x)
+x=layers.UpSampling2D((2,2))(x)
+decoder=layers.Conv2D(1,(3,3),activation="sigmoid",padding="same")(x)
+
+
+autoencoder=models.Model(input_img,decoder)
+autoencoder.compile(optimizer="adam",loss="binary_crossentropy")
+autoencoder.fit(x_train_noisy,x_train,epochs=3,batch_size=128,validation_data=(x_test_noisy,x_test))
+
+decoded_img=autoencoder.predict(x_test_noisy)
+
+n=6
+for i in range(n):
+  ax=plt.subplot(3,n,i+1)
+  ax.imshow(x_test[i].reshape(28,28))
+  ax.set_title("original")
+  # plt.show()
+
+  ax=plt.subplot(3,n,i+n+1)
+  ax.imshow(x_test_noisy[i].reshape(28,28))
+  ax.set_title("noisy")
+  # plt.show()
+
+  ax=plt.subplot(3,n,i+1+2*n)
+  ax.imshow(decoded_img[i].reshape(28,28))
+  ax.set_title("denoised")
+  plt.show()
